@@ -2,11 +2,10 @@
 Endpoint backend siap pakai untuk mengelola karakter GLB terpisah per user_id.
 Setiap user mendapat direktori sendiri di `./storage/users/<user_id>/character.glb`.
 
-Jalankan:
-  python server/endpoint_per_user.py
-
-Endpoint URL lokal:
-  http://0.0.0.0:8080/api/user-character
+Mendukung:
+- GET  / dan GET /health -> status server aktif (200 JSON)
+- GET  /api/user-character -> informasi status endpoint (200 JSON)
+- POST /api/user-character atau /api/face-to-glb -> kembalikan karakter GLB per user_id
 """
 
 import base64
@@ -34,8 +33,24 @@ class UserCharacterHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(encoded)
 
+    def do_GET(self) -> None:
+        path = self.path.split("?", 1)[0]
+        if path in ("/", "/health", "/api/user-character", "/api/face-to-glb"):
+            self._send_json(
+                200,
+                {
+                    "ok": True,
+                    "status": "running",
+                    "endpoint": "/api/user-character",
+                    "method_required_for_glb": "POST",
+                },
+            )
+            return
+        self._send_json(404, {"ok": False, "error": "Endpoint tidak ditemukan."})
+
     def do_POST(self) -> None:
-        if self.path not in ("/api/user-character", "/api/face-to-glb"):
+        path = self.path.split("?", 1)[0]
+        if path not in ("/api/user-character", "/api/face-to-glb"):
             self._send_json(404, {"ok": False, "error": "Endpoint tidak ditemukan."})
             return
 
@@ -53,9 +68,7 @@ class UserCharacterHandler(BaseHTTPRequestHandler):
         os.makedirs(user_dir, exist_ok=True)
         user_glb_path = os.path.join(user_dir, "character.glb")
 
-        # Jika user sudah punya karakter tersimpan, pakai file miliknya sendiri
         if not os.path.exists(user_glb_path):
-            # Jika ada template_character.glb, salin sebagai karakter awal user baru
             if os.path.exists(DEFAULT_TEMPLATE_GLB):
                 with open(DEFAULT_TEMPLATE_GLB, "rb") as tf:
                     with open(user_glb_path, "wb") as uf:
