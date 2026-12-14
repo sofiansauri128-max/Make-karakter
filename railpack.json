@@ -1,0 +1,7 @@
+{
+  "provider": "python",
+  "build": {},
+  "deploy": {
+    "startCommand": "python server/endpoint_per_user.py"
+  }
+}
