@@ -9,10 +9,12 @@ Endpoint URL lokal:
   http://0.0.0.0:8080/api/user-character
 """
 
+import asyncio
 import base64
 import json
 import os
 import re
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -88,6 +90,33 @@ class UserCharacterHandler(BaseHTTPRequestHandler):
                 "error": "",
             },
         )
+
+
+async def request_user_character_async(
+    user_id: str,
+    job_id: str = "",
+    base_url: str = "http://127.0.0.1:8080",
+    timeout: float = 30.0,
+) -> bytes:
+    """Minta karakter GLB milik `user_id` dari endpoint; kembalikan byte GLB.
+
+    Raise RuntimeError jika server membalas ok=false.
+    """
+
+    def _call() -> dict:
+        req = urllib.request.Request(
+            f"{base_url}/api/user-character",
+            data=json.dumps({"user_id": user_id, "job_id": job_id}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "X-User-Id": user_id},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    data = await asyncio.to_thread(_call)
+    if not data.get("ok"):
+        raise RuntimeError(data.get("error") or "Permintaan karakter gagal.")
+    return base64.b64decode(data["glb_base64"])
 
 
 def main() -> None:
